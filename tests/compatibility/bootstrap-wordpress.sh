@@ -59,6 +59,10 @@ wp core install \
     --admin_email="compatibility@example.invalid" \
     --skip-email
 
+# ProductSearch exercises /zoeken/<term>/ against real WP rewrite rules.
+# A fresh CLI installation otherwise uses plain query-string permalinks.
+wp rewrite structure '/%postname%/' --path="$WP_PATH"
+
 plugin_dir="$WP_PATH/wp-content/plugins/hb-unified-commerce-suite"
 mkdir -p "$plugin_dir"
 rsync -a --delete \

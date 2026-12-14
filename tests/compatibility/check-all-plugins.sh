@@ -17,8 +17,11 @@ The public plugins are downloaded from WordPress.org at their latest available v
 |---|---|---:|---|
 MARKDOWN
 
+# In auto mode WP-CLI runs plugin commands as wp-admin. An onboarding
+# redirect (e.g. WP 2FA) can terminate these commands with status 0 and
+# no output. Use CLI context throughout and verify the loaded stack separately.
 plugin_action() {
-    wp plugin "$@" --path="$WP_PATH" --user=compat-admin \
+    wp --context=cli plugin "$@" --path="$WP_PATH" --user=compat-admin \
         --require="$GITHUB_WORKSPACE/tests/compatibility/activation-context.php"
 }
 
@@ -30,13 +33,13 @@ clean_test_plugins() {
             hb-unified-commerce-suite|woocommerce)
                 ;;
             *)
-                wp plugin delete "$plugin" --path="$WP_PATH" >/dev/null 2>&1 || true
+                wp --context=cli plugin delete "$plugin" --path="$WP_PATH" >/dev/null 2>&1 || true
                 ;;
         esac
-    done < <(wp plugin list --field=name --path="$WP_PATH")
+    done < <(wp --context=cli plugin list --field=name --path="$WP_PATH")
 
-    wp plugin activate woocommerce --path="$WP_PATH" >/dev/null
-    wp plugin activate hb-unified-commerce-suite --path="$WP_PATH" >/dev/null
+    wp --context=cli plugin activate woocommerce --path="$WP_PATH" >/dev/null
+    wp --context=cli plugin activate hb-unified-commerce-suite --path="$WP_PATH" >/dev/null
     : > "$WP_PATH/wp-content/debug.log"
 }
 
@@ -47,10 +50,10 @@ install_prerequisites() {
     IFS=',' read -ra deps <<< "$prerequisites"
     for dep in "${deps[@]}"; do
         [[ -z "$dep" || "$dep" == "woocommerce" ]] && continue
-        if ! wp plugin is-installed "$dep" --path="$WP_PATH"; then
-            wp plugin install "$dep" --path="$WP_PATH"
+        if ! wp --context=cli plugin is-installed "$dep" --path="$WP_PATH"; then
+            wp --context=cli plugin install "$dep" --path="$WP_PATH"
         fi
-        wp plugin activate "$dep" --path="$WP_PATH"
+        wp --context=cli plugin activate "$dep" --path="$WP_PATH"
     done
 }
 
@@ -63,8 +66,7 @@ record() {
 }
 
 run_smoke() {
-    local label="$1"
-    bash "$GITHUB_WORKSPACE/tests/compatibility/smoke-test.sh" "$label"
+    bash "$GITHUB_WORKSPACE/tests/compatibility/smoke-test.sh" "$@"
 }
 
 test_public_plugin() {
@@ -82,19 +84,19 @@ test_public_plugin() {
         install_prerequisites "$prerequisites"
 
         if [[ "$slug" != "woocommerce" ]]; then
-            wp plugin install "$slug" --force --path="$WP_PATH"
+            wp --context=cli plugin install "$slug" --force --path="$WP_PATH"
             plugin_action activate "$slug"
-            wp plugin is-active "$slug" --path="$WP_PATH"
+            wp --context=cli plugin is-active "$slug" --path="$WP_PATH"
         fi
 
-        wp plugin activate hb-unified-commerce-suite --path="$WP_PATH"
-        run_smoke "$name"
+        wp --context=cli plugin activate hb-unified-commerce-suite --path="$WP_PATH"
+        run_smoke "$name" "$slug"
     ) >"$log" 2>&1
 
     local status=$?
     local version="n/a"
-    if wp plugin is-installed "$slug" --path="$WP_PATH"; then
-        version="$(wp plugin get "$slug" --field=version --path="$WP_PATH" 2>/dev/null || echo unknown)"
+    if wp --context=cli plugin is-installed "$slug" --path="$WP_PATH"; then
+        version="$(wp --context=cli plugin get "$slug" --field=version --path="$WP_PATH" 2>/dev/null || echo unknown)"
     fi
 
     if [[ "$status" -eq 0 ]]; then
@@ -148,7 +150,7 @@ test_private_plugin() {
         echo "Testing $name from $url_variable"
         install_prerequisites "$prerequisites"
 
-        mapfile -t before_plugins < <(wp plugin list --field=name --path="$WP_PATH" | sort)
+        mapfile -t before_plugins < <(wp --context=cli plugin list --field=name --path="$WP_PATH" | sort)
         # Do not send the private download credential to the public distribution.
         if [[ "$source" == "QLS public ZIP" ]]; then
             curl --fail --location --retry 2 --max-time 60 "$url" --output "$archive"
@@ -161,9 +163,9 @@ test_private_plugin() {
             exit 1
         }
 
-        wp plugin install "$archive" --force --path="$WP_PATH"
+        wp --context=cli plugin install "$archive" --force --path="$WP_PATH"
 
-        mapfile -t after_plugins < <(wp plugin list --field=name --path="$WP_PATH" | sort)
+        mapfile -t after_plugins < <(wp --context=cli plugin list --field=name --path="$WP_PATH" | sort)
         mapfile -t new_plugins < <(comm -13 \
             <(printf '%s\n' "${before_plugins[@]}") \
             <(printf '%s\n' "${after_plugins[@]}"))
@@ -178,12 +180,12 @@ test_private_plugin() {
         fi
 
         for plugin in "${new_plugins[@]}"; do
-            wp plugin activate "$plugin" --path="$WP_PATH"
-            wp plugin is-active "$plugin" --path="$WP_PATH"
+            wp --context=cli plugin activate "$plugin" --path="$WP_PATH"
+            wp --context=cli plugin is-active "$plugin" --path="$WP_PATH"
         done
 
-        wp plugin activate hb-unified-commerce-suite --path="$WP_PATH"
-        run_smoke "$name"
+        wp --context=cli plugin activate hb-unified-commerce-suite --path="$WP_PATH"
+        run_smoke "$name" "${new_plugins[@]}"
         printf '%s\n' "${new_plugins[@]}" > "$result_dir/${safe_name}.installed-plugins"
     ) >"$log" 2>&1
 
@@ -192,7 +194,7 @@ test_private_plugin() {
     local version="unknown"
     if [[ -f "$result_dir/${safe_name}.installed-plugins" ]]; then
         first_plugin="$(head -n 1 "$result_dir/${safe_name}.installed-plugins")"
-        version="$(wp plugin get "$first_plugin" --field=version --path="$WP_PATH" 2>/dev/null || echo unknown)"
+        version="$(wp --context=cli plugin get "$first_plugin" --field=version --path="$WP_PATH" 2>/dev/null || echo unknown)"
     fi
 
     if [[ "$status" -eq 0 ]]; then
@@ -211,17 +213,18 @@ test_public_stack() {
     (
         set -Eeuo pipefail
         clean_test_plugins
+        stack=()
         while IFS='|' read -r name slug prerequisites; do
             [[ -z "$name" || "$name" == \#* ]] && continue
+            stack+=("$slug")
             install_prerequisites "$prerequisites"
             if [[ "$slug" != "woocommerce" ]]; then
-                wp plugin install "$slug" --force --path="$WP_PATH"
+                wp --context=cli plugin install "$slug" --force --path="$WP_PATH"
             fi
         done < "$GITHUB_WORKSPACE/tests/compatibility/public-plugins.txt"
 
         plugin_action activate --all
-        wp plugin is-active trustpilot-reviews --path="$WP_PATH"
-        run_smoke "Combined public plugin stack"
+        run_smoke "Combined public plugin stack" "${stack[@]}"
     ) >"$log" 2>&1
 
     local status=$?
