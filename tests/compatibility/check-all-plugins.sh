@@ -223,7 +223,13 @@ test_public_stack() {
             fi
         done < "$GITHUB_WORKSPACE/tests/compatibility/public-plugins.txt"
 
-        plugin_action activate --all
+        # CookieYes and other onboarding redirects may exit the current CLI
+        # process after activation. Keep all plugins enabled, but give each
+        # its own process and verify the whole list together in a fresh boot.
+        for slug in "${stack[@]}"; do
+            [[ "$slug" == woocommerce ]] && continue
+            plugin_action activate "$slug"
+        done
         run_smoke "Combined public plugin stack" "${stack[@]}"
     ) >"$log" 2>&1
 
