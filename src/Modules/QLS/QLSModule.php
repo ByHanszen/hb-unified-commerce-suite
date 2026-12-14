@@ -37,7 +37,8 @@ class QLSModule {
         add_filter('woocommerce_rest_orders_prepare_object_query', [$this, 'rest_filter_order_query'], 100, 2);
 
         if ($this->has_active_servicepoint_plugin()) {
-            add_action('wp_footer', [$this, 'render_servicepoint_modal_fix'], 99);
+            add_action('wp', [$this, 'setup_servicepoint_page']);
+            add_action('woocommerce_checkout_update_order_review', [$this, 'setup_servicepoint_rates'], 10, 0);
         }
     }
 
@@ -63,430 +64,57 @@ class QLSModule {
         return false;
     }
 
-    public function render_servicepoint_modal_fix(): void {
-        if (!function_exists('is_checkout') || !is_checkout() || !$this->has_active_servicepoint_plugin()) {
+    /**
+     * QLS 1.3 enqueues its DOMContentLoaded listener while rendering a rate.
+     * An AJAX response can replace that rate but cannot print a new wp_footer.
+     * Take over only that callback, leaving QLS validation and persistence intact.
+     */
+    public function setup_servicepoint_page(): void {
+        if (is_cart()) {
+            // The cart has no #order_review for the vendor's MutationObserver.
+            remove_action('woocommerce_after_shipping_rate', 'qls_servicepoint_checkout_company_id');
             return;
         }
+        if (!is_checkout() || is_wc_endpoint_url() || has_block('woocommerce/checkout')) {
+            return;
+        }
+        if ($this->setup_servicepoint_rates()) {
+            add_action('wp_enqueue_scripts', [$this, 'enqueue_servicepoint_assets']);
+            add_filter('litespeed_optm_js_defer_exc', static function ($excludes) {
+                $excludes[] = 'hb-ucs-qls.js';
+                return $excludes;
+            });
+        }
+    }
+
+    /** Also runs in WooCommerce's separate update_order_review request. */
+    public function setup_servicepoint_rates(): bool {
+        if (!remove_action('woocommerce_after_shipping_rate', 'qls_servicepoint_checkout_company_id')) {
+            return false;
+        }
+        add_action('woocommerce_after_shipping_rate', [$this, 'render_servicepoint_rate'], 10, 2);
+        return true;
+    }
+
+    public function enqueue_servicepoint_assets(): void {
+        $base = plugin_dir_url(__FILE__) . 'assets/';
+        wp_enqueue_style('hb-ucs-qls', $base . 'hb-ucs-qls.css', [], HB_UCS_VERSION);
+        wp_enqueue_script('hb-ucs-qls', $base . 'hb-ucs-qls.js', ['jquery'], HB_UCS_VERSION, false);
+    }
+
+    public function render_servicepoint_rate($rate, $index): void {
+        if ('qlssp' !== $rate->get_method_id()) {
+            return;
+        }
+        // Keep the company ID in the fragment, never in a stale window global.
+        $method = \WC_Shipping_Zones::get_shipping_method($rate->get_instance_id());
+        $company = $method ? trim((string) $method->get_option('qls_company_id')) : '';
         ?>
-        <style>
-            /*
-             * HB UCS - QLS servicepunt iframe/popup fix
-             * Sluit aan op de externe QLS locator-plugin, die een fullscreen
-             * wrapper-div met iframe#qls_servicepoint_locator toevoegt.
-             */
-
-            body.woocommerce-checkout iframe#qls_servicepoint_locator,
-            body.woocommerce-checkout iframe[src*="pakketdienstqls.nl"],
-            body.woocommerce-checkout iframe[src*="servicepoint"],
-            body.woocommerce-checkout iframe[src*="service-point"],
-            body.woocommerce-checkout iframe[id*="qls"],
-            body.woocommerce-checkout iframe[class*="qls"] {
-                position: relative !important;
-                top: auto !important;
-                left: auto !important;
-                width: 80vw !important;
-                height: 80vh !important;
-                max-width: 80vw !important;
-                max-height: 80vh !important;
-                transform: none !important;
-                z-index: 1 !important;
-                border: 0 !important;
-                border-radius: 12px !important;
-                background: #ffffff !important;
-                box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35) !important;
-                overflow: hidden !important;
-                display: block !important;
-            }
-
-            body.woocommerce-checkout .qls-servicepoint-modal,
-            body.woocommerce-checkout .qls-servicepoint-popup,
-            body.woocommerce-checkout [class*="qls"][class*="modal"],
-            body.woocommerce-checkout [class*="qls"][class*="popup"],
-            body.woocommerce-checkout [id*="qls"][id*="modal"],
-            body.woocommerce-checkout [id*="qls"][id*="popup"],
-            body.woocommerce-checkout [class*="servicepoint"][class*="modal"],
-            body.woocommerce-checkout [class*="servicepoint"][class*="popup"],
-            body.woocommerce-checkout [id*="servicepoint"][id*="modal"],
-            body.woocommerce-checkout [id*="servicepoint"][id*="popup"] {
-                position: fixed !important;
-                inset: 0 !important;
-                width: 100vw !important;
-                height: 100vh !important;
-                max-width: none !important;
-                max-height: none !important;
-                transform: none !important;
-                z-index: 19999999 !important;
-                background: rgba(0, 0, 0, 0.45) !important;
-                overflow: auto !important;
-            }
-
-            #hb-ucs-qls-servicepoint-close {
-                position: absolute !important;
-                top: 24px !important;
-                right: 24px !important;
-                left: auto !important;
-                width: 44px !important;
-                height: 44px !important;
-                z-index: 1000000 !important;
-                border: 0 !important;
-                border-radius: 999px !important;
-                background: #111111 !important;
-                color: #ffffff !important;
-                font-size: 28px !important;
-                line-height: 44px !important;
-                text-align: center !important;
-                cursor: pointer !important;
-                box-shadow: 0 8px 25px rgba(0, 0, 0, 0.35) !important;
-                padding: 0 !important;
-                font-family: Arial, sans-serif !important;
-            }
-
-            #hb-ucs-qls-servicepoint-close:hover,
-            #hb-ucs-qls-servicepoint-close:focus {
-                background: #333333 !important;
-                outline: none !important;
-            }
-
-            body.hb-ucs-qls-servicepoint-open {
-                overflow: hidden !important;
-            }
-
-            @media (max-width: 768px) {
-                body.woocommerce-checkout iframe[src*="pakketdienstqls.nl"],
-                body.woocommerce-checkout iframe[src*="servicepoint"],
-                body.woocommerce-checkout iframe[src*="service-point"],
-                body.woocommerce-checkout iframe[id*="qls"],
-                body.woocommerce-checkout iframe[class*="qls"],
-                body.woocommerce-checkout .qls-servicepoint-modal,
-                body.woocommerce-checkout .qls-servicepoint-popup,
-                body.woocommerce-checkout [class*="qls"][class*="modal"],
-                body.woocommerce-checkout [class*="qls"][class*="popup"],
-                body.woocommerce-checkout [id*="qls"][id*="modal"],
-                body.woocommerce-checkout [id*="qls"][id*="popup"],
-                body.woocommerce-checkout [class*="servicepoint"][class*="modal"],
-                body.woocommerce-checkout [class*="servicepoint"][class*="popup"],
-                body.woocommerce-checkout [id*="servicepoint"][id*="modal"],
-                body.woocommerce-checkout [id*="servicepoint"][id*="popup"] {
-                    width: 90vw !important;
-                    height: 85vh !important;
-                    max-width: 90vw !important;
-                    max-height: 85vh !important;
-                }
-
-                #hb-ucs-qls-servicepoint-close {
-                    top: 16px !important;
-                    right: 16px !important;
-                    width: 42px !important;
-                    height: 42px !important;
-                    line-height: 42px !important;
-                }
-            }
-        </style>
-
-        <script>
-            (function () {
-                'use strict';
-
-                var closeButtonId = 'hb-ucs-qls-servicepoint-close';
-                var bodyOpenClass = 'hb-ucs-qls-servicepoint-open';
-
-                function findQlsIframe() {
-                    return document.querySelector(
-                        'iframe#qls_servicepoint_locator, ' +
-                        'iframe[src*="pakketdienstqls.nl"], ' +
-                        'iframe[src*="servicepoint"], ' +
-                        'iframe[src*="service-point"], ' +
-                        'iframe[id*="qls"], ' +
-                        'iframe[class*="qls"]'
-                    );
-                }
-
-                function elementIsVisible(element) {
-                    if (!element) {
-                        return false;
-                    }
-
-                    var style = window.getComputedStyle(element);
-
-                    if (
-                        style.display === 'none' ||
-                        style.visibility === 'hidden' ||
-                        style.opacity === '0'
-                    ) {
-                        return false;
-                    }
-
-                    return !!(
-                        element.offsetWidth ||
-                        element.offsetHeight ||
-                        element.getClientRects().length
-                    );
-                }
-
-                function findQlsWrapper(iframe) {
-                    if (!iframe) {
-                        return null;
-                    }
-
-                    if (iframe.id === 'qls_servicepoint_locator' && iframe.parentElement) {
-                        return iframe.parentElement;
-                    }
-
-                    return iframe.closest(
-                        '.qls-servicepoint-modal, ' +
-                        '.qls-servicepoint-popup, ' +
-                        '[class*="qls"][class*="modal"], ' +
-                        '[class*="qls"][class*="popup"], ' +
-                        '[id*="qls"][id*="modal"], ' +
-                        '[id*="qls"][id*="popup"], ' +
-                        '[class*="servicepoint"][class*="modal"], ' +
-                        '[class*="servicepoint"][class*="popup"], ' +
-                        '[id*="servicepoint"][id*="modal"], ' +
-                        '[id*="servicepoint"][id*="popup"]'
-                    ) || iframe.parentElement || iframe;
-                }
-
-                function removeCustomControls() {
-                    var closeButton = document.getElementById(closeButtonId);
-
-                    if (closeButton) {
-                        closeButton.remove();
-                    }
-
-                    document.body.classList.remove(bodyOpenClass);
-                }
-
-                function isServicepointModalOpen() {
-                    var iframe = findQlsIframe();
-
-                    return !!(iframe && elementIsVisible(iframe));
-                }
-
-                function positionCloseButton(wrapper, iframe) {
-                    var closeButton = document.getElementById(closeButtonId);
-                    var boundsElement = iframe || (wrapper && wrapper !== iframe ? wrapper : null);
-
-                    if (!closeButton || !boundsElement) {
-                        return;
-                    }
-
-                    var rect = boundsElement.getBoundingClientRect();
-                    var isMobile = window.innerWidth <= 768;
-                    var topOffset = isMobile ? 14 : 18;
-                    var rightOffset = isMobile ? 10 : 14;
-                    var top = Math.max(rect.top - topOffset, 12);
-                    var right = Math.max(window.innerWidth - rect.right - rightOffset, 12);
-
-                    closeButton.style.top = top + 'px';
-                    closeButton.style.right = right + 'px';
-                    closeButton.style.left = 'auto';
-                }
-
-                function isInjectedLocatorWrapper(wrapper, iframe) {
-                    return !!(
-                        wrapper &&
-                        iframe &&
-                        wrapper !== iframe &&
-                        iframe.id === 'qls_servicepoint_locator' &&
-                        wrapper.contains(iframe)
-                    );
-                }
-
-                function bindWrapperClose(wrapper, iframe) {
-                    if (!isInjectedLocatorWrapper(wrapper, iframe) || wrapper.dataset.hbUcsQlsBound === '1') {
-                        return;
-                    }
-
-                    wrapper.dataset.hbUcsQlsBound = '1';
-                    wrapper.addEventListener('click', function (event) {
-                        if (event.target === wrapper) {
-                            closeQlsServicepointModal();
-                        }
-                    });
-                }
-
-                function closeQlsServicepointModal() {
-                    var iframe = findQlsIframe();
-                    var wrapper = findQlsWrapper(iframe);
-
-                    if (isInjectedLocatorWrapper(wrapper, iframe)) {
-                        removeCustomControls();
-                        wrapper.remove();
-                        return;
-                    }
-
-                    /*
-                     * Eerst proberen we een native sluitknop van QLS te gebruiken.
-                     * Daardoor blijft interne QLS-state zo veel mogelijk intact.
-                     */
-                    if (wrapper && wrapper !== iframe) {
-                        var nativeCloseButton = wrapper.querySelector(
-                            'button[class*="close"], ' +
-                            'button[aria-label*="close"], ' +
-                            'button[aria-label*="Close"], ' +
-                            'button[aria-label*="sluit"], ' +
-                            'button[aria-label*="Sluit"], ' +
-                            '[class*="close"], ' +
-                            '[class*="Close"]'
-                        );
-
-                        if (nativeCloseButton) {
-                            nativeCloseButton.click();
-                            removeCustomControls();
-                            return;
-                        }
-                    }
-
-                    /*
-                     * Fallback: als QLS geen native sluitknop heeft,
-                     * verwijderen of verbergen we de wrapper/iframe.
-                     */
-                    if (wrapper && wrapper !== iframe) {
-                        wrapper.remove();
-                    } else if (wrapper) {
-                        wrapper.style.display = 'none';
-                        wrapper.style.visibility = 'hidden';
-                    }
-
-                    if (iframe) {
-                        iframe.style.display = 'none';
-                        iframe.style.visibility = 'hidden';
-                    }
-
-                    removeCustomControls();
-                }
-
-                function createCloseButton(wrapper) {
-                    var closeButton = document.getElementById(closeButtonId);
-
-                    if (closeButton && wrapper && closeButton.parentNode !== wrapper) {
-                        closeButton.remove();
-                        closeButton = null;
-                    }
-
-                    if (closeButton) {
-                        return closeButton;
-                    }
-
-                    closeButton = document.createElement('button');
-                    closeButton.type = 'button';
-                    closeButton.id = closeButtonId;
-                    closeButton.setAttribute('aria-label', 'Sluit servicepunt keuze');
-                    closeButton.innerHTML = '&times;';
-
-                    closeButton.addEventListener('click', function (event) {
-                        event.preventDefault();
-                        event.stopPropagation();
-                        closeQlsServicepointModal();
-                    });
-
-                    (wrapper || document.body).appendChild(closeButton);
-
-                    return closeButton;
-                }
-
-                function applyQlsModalFix() {
-                    var iframe = findQlsIframe();
-
-                    if (!iframe || !elementIsVisible(iframe)) {
-                        removeCustomControls();
-                        return;
-                    }
-
-                    var wrapper = findQlsWrapper(iframe);
-                    var isMobile = window.innerWidth <= 768;
-                    var modalWidth = isMobile ? '90vw' : '80vw';
-                    var modalHeight = isMobile ? '85vh' : '80vh';
-
-                    if (isInjectedLocatorWrapper(wrapper, iframe)) {
-                        wrapper.style.position = 'fixed';
-                        wrapper.style.inset = '0';
-                        wrapper.style.width = '100vw';
-                        wrapper.style.height = '100vh';
-                        wrapper.style.maxWidth = 'none';
-                        wrapper.style.maxHeight = 'none';
-                        wrapper.style.transform = 'none';
-                        wrapper.style.zIndex = '19999999';
-                        wrapper.style.background = 'rgba(0, 0, 0, 0.45)';
-                        wrapper.style.display = 'flex';
-                        wrapper.style.alignItems = 'center';
-                        wrapper.style.justifyContent = 'center';
-                        wrapper.style.padding = isMobile ? '16px' : '24px';
-                        wrapper.style.boxSizing = 'border-box';
-                        wrapper.style.overflow = 'auto';
-                    } else if (wrapper && wrapper !== iframe) {
-                        wrapper.style.position = 'fixed';
-                        wrapper.style.top = '50%';
-                        wrapper.style.left = '50%';
-                        wrapper.style.width = modalWidth;
-                        wrapper.style.height = modalHeight;
-                        wrapper.style.maxWidth = modalWidth;
-                        wrapper.style.maxHeight = modalHeight;
-                        wrapper.style.transform = 'translate(-50%, -50%)';
-                        wrapper.style.zIndex = '999998';
-                        wrapper.style.background = '#ffffff';
-                        wrapper.style.borderRadius = '12px';
-                        wrapper.style.overflow = 'hidden';
-                    }
-
-                    iframe.style.position = isInjectedLocatorWrapper(wrapper, iframe) ? 'relative' : 'fixed';
-                    iframe.style.top = isInjectedLocatorWrapper(wrapper, iframe) ? 'auto' : '50%';
-                    iframe.style.left = isInjectedLocatorWrapper(wrapper, iframe) ? 'auto' : '50%';
-                    iframe.style.width = modalWidth;
-                    iframe.style.height = modalHeight;
-                    iframe.style.maxWidth = modalWidth;
-                    iframe.style.maxHeight = modalHeight;
-                    iframe.style.transform = isInjectedLocatorWrapper(wrapper, iframe) ? 'none' : 'translate(-50%, -50%)';
-                    iframe.style.zIndex = isInjectedLocatorWrapper(wrapper, iframe) ? '1' : '999999';
-                    iframe.style.border = '0';
-                    iframe.style.borderRadius = '12px';
-                    iframe.style.background = '#ffffff';
-                    iframe.style.boxShadow = '0 20px 60px rgba(0, 0, 0, 0.35)';
-                    iframe.style.display = 'block';
-
-                    bindWrapperClose(wrapper, iframe);
-                    createCloseButton(isInjectedLocatorWrapper(wrapper, iframe) ? wrapper : document.body);
-                    positionCloseButton(wrapper, iframe);
-
-                    document.body.classList.add(bodyOpenClass);
-                }
-
-                var observer = new MutationObserver(function () {
-                    window.setTimeout(applyQlsModalFix, 100);
-                });
-
-                observer.observe(document.body, {
-                    childList: true,
-                    subtree: true,
-                    attributes: true,
-                    attributeFilter: ['style', 'class', 'src']
-                });
-
-                document.addEventListener('click', function () {
-                    window.setTimeout(applyQlsModalFix, 250);
-                }, true);
-
-                document.addEventListener('keydown', function (event) {
-                    if (event.key === 'Escape') {
-                        closeQlsServicepointModal();
-                    }
-                });
-
-                window.addEventListener('resize', function () {
-                    window.setTimeout(applyQlsModalFix, 100);
-                });
-
-                window.addEventListener('load', function () {
-                    window.setTimeout(applyQlsModalFix, 300);
-                });
-
-                if (window.jQuery) {
-                    window.jQuery(document.body).on('updated_checkout', function () {
-                        window.setTimeout(applyQlsModalFix, 300);
-                    });
-                }
-            })();
-        </script>
+        <span class="hb-qls-rate" data-company="<?php echo esc_attr($company); ?>"
+              data-package="<?php echo esc_attr((string) $index); ?>" data-rate="<?php echo esc_attr($rate->get_id()); ?>">
+            <button type="button" class="button alt hb-qls-select" hidden><?php esc_html_e('Selecteer servicepunt', 'hb-ucs'); ?></button>
+            <span class="hb-qls-status" role="status"><?php esc_html_e('De locatiekiezer wordt geladen. Vernieuw de pagina als dit bericht blijft staan.', 'hb-ucs'); ?></span>
+        </span>
         <?php
     }
 

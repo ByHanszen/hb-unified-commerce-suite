@@ -2,6 +2,13 @@
 
 Alle noemenswaardige wijzigingen aan deze plugin worden in dit bestand bijgehouden.
 
+## [0.5.12] - 2026-12-14
+
+### Fixed
+- QLS 1.3 op de klassieke WooCommerce-checkout. De eigen locatiekiezer laadt ook wanneer een servicepunt pas na een adreswijziging beschikbaar komt. Iedere verzendregel levert het actuele bedrijfs-ID mee.
+- Een bewuste keuze voor afhalen opent de QLS-kaart. Klanten kunnen de kaart opnieuw laden of een ander punt kiezen. Een verversing van dezelfde verzendoptie behoudt het gekozen punt. Veranderen de verzendmethode, het bedrijfs-ID, het land of de postcode, dan vervalt de keuze.
+- De winkelwagen laadt de QLS-checkoutcode niet meer. De externe plug-in blijft de bestelling valideren en de servicepuntcode opslaan.
+
 ## [0.5.11] - 2026-11-12
 
 ### Fixed

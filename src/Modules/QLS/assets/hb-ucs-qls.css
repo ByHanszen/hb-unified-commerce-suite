@@ -1,0 +1,45 @@
+.hb-qls-rate, .hb-qls-rate [hidden] { display: none !important; }
+.shipping_method:checked ~ .hb-qls-rate,
+.shipping_method[type="hidden"] ~ .hb-qls-rate,
+.hb-qls-rate.is-selected { display: block !important; }
+.hb-qls-status { display: block; overflow-wrap: anywhere; }
+body.hb-ucs-qls-servicepoint-open { overflow: hidden; }
+
+dialog.hb-qls-picker {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    padding: 0;
+    width: 80vw;
+    height: 80vh;
+    height: 80dvh;
+    max-width: 95vw;
+    max-height: 95vh;
+    border: 0;
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 20px 60px rgb(0 0 0 / 35%);
+}
+dialog.hb-qls-picker::backdrop { background: rgb(0 0 0 / 45%); }
+.hb-qls-picker[open] { display: flex; flex-direction: column; }
+.hb-qls-picker header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    gap: 8px;
+}
+.hb-qls-picker button { padding: 6px 12px; min-height: 44px; }
+.hb-qls-picker .hb-qls-close {
+    border: 0;
+    border-radius: 50%;
+    background: #111;
+    color: #fff;
+    font: 28px/1 Arial, sans-serif;
+    min-width: 44px;
+}
+.hb-qls-picker #qls_servicepoint_locator { width: 100%; height: 100%; min-height: 0; border: 0; }
+.hb-qls-picker [role="status"] { padding: 0 12px; }
+@media (max-width: 768px) {
+    dialog.hb-qls-picker { width: 90vw; height: 85vh; height: 85dvh; }
+}

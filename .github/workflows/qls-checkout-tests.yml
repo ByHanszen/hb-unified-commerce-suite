@@ -1,0 +1,33 @@
+name: QLS checkout tests
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/Modules/QLS/**'
+      - 'tests/qls/**'
+      - '.github/workflows/qls-checkout-tests.yml'
+  pull_request:
+    paths:
+      - 'src/Modules/QLS/**'
+      - 'tests/qls/**'
+      - '.github/workflows/qls-checkout-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  checkout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: php tests/qls/checkout.php
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --ignore-scripts --no-audit playwright@1.56.1 jquery@3.7.1
+      - run: npx --no-install playwright install --only-shell chromium
+      - run: node tests/qls/checkout.cjs
