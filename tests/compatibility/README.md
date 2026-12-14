@@ -20,7 +20,7 @@ Add these repository Actions secrets when the corresponding ZIP packages are ava
 
 - `ELEMENTOR_PRO_ZIP_URL`
 - `LEAT_ZIP_URL`
-- `QLS_SERVICEPOINT_ZIP_URL`
+- `QLS_SERVICEPOINT_ZIP_URL` (optional override for the public [QLS 1.3 release](https://knowledge.qls.nl/nl/woocommerce-afhaalpunten))
 - `WOO_UPDATE_MANAGER_ZIP_URL`
 - `WPC_PRODUCT_BUNDLES_PREMIUM_ZIP_URL`
 - `PDF_INVOICES_PREMIUM_TEMPLATES_ZIP_URL`
@@ -28,7 +28,7 @@ Add these repository Actions secrets when the corresponding ZIP packages are ava
 
 An optional `PRIVATE_PLUGIN_DOWNLOAD_TOKEN` secret can be used when all private download URLs accept the same bearer credential.
 
-Each URL must return a plugin ZIP directly. Missing URLs are reported as `SKIPPED`; invalid or incompatible configured packages fail the check.
+Each URL must return a plugin ZIP directly. The public QLS ZIP is fetched without credentials. Other missing URLs are reported as `SKIPPED`; invalid or incompatible configured packages fail the check.
 
 ## SMTP email configuration
 

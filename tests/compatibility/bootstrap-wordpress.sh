@@ -66,11 +66,21 @@ rsync -a --delete \
     --exclude=".github/" \
     "$GITHUB_WORKSPACE/" "$plugin_dir/"
 
-wp plugin install woocommerce --activate --path="$WP_PATH"
-wp plugin activate hb-unified-commerce-suite --path="$WP_PATH"
-
 mkdir -p /tmp/hb-compatibility
 : > "$WP_PATH/wp-content/debug.log"
+
+# Activate both plugins in one command, before WooCommerce's first normal boot.
+# A command interrupted during that boot may exit zero without activating HB.
+wp plugin install woocommerce --path="$WP_PATH"
+wp plugin activate woocommerce hb-unified-commerce-suite --user=compat-admin --path="$WP_PATH"
+wp plugin list --fields=name,status,version --path="$WP_PATH"
+for slug in woocommerce hb-unified-commerce-suite; do
+    status="$(wp plugin get "$slug" --field=status --path="$WP_PATH")"
+    if [[ "$status" != active ]]; then
+        echo "::error::$slug activation did not persist (status: ${status:-no response})."
+        exit 1
+    fi
+done
 
 echo "Installed versions:"
 wp core version --path="$WP_PATH"

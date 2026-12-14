@@ -11,14 +11,19 @@ skipped=0
 cat > "$summary" <<'MARKDOWN'
 # HB Unified Commerce Suite compatibility report
 
-The public plugins are downloaded from WordPress.org at their latest available version. Private and premium plugins are downloaded only when their configured URL secret is available.
+The public plugins are downloaded from WordPress.org at their latest available version. The QLS locator uses its official public release unless a private URL is configured. Other private ZIPs require their configured secret.
 
 | Plugin | Source | Version | Result |
 |---|---|---:|---|
 MARKDOWN
 
+plugin_action() {
+    wp plugin "$@" --path="$WP_PATH" --user=compat-admin \
+        --require="$GITHUB_WORKSPACE/tests/compatibility/activation-context.php"
+}
+
 clean_test_plugins() {
-    wp plugin deactivate --all --path="$WP_PATH" >/dev/null 2>&1 || true
+    plugin_action deactivate --all >/dev/null
 
     while IFS= read -r plugin; do
         case "$plugin" in
@@ -67,19 +72,19 @@ test_public_plugin() {
     local slug="$2"
     local prerequisites="$3"
     local safe_name
-    safe_name="$(echo "$slug" | tr -c '[:alnum:]._- ' '-' | tr ' ' '-')"
+    safe_name="$(printf '%s' "$slug" | LC_ALL=C tr -c '[:alnum:]_.-' '-')"
     local log="$result_dir/public-${safe_name}.log"
-
-    clean_test_plugins
 
     (
         set -Eeuo pipefail
+        clean_test_plugins
         echo "Testing $name ($slug)"
         install_prerequisites "$prerequisites"
 
         if [[ "$slug" != "woocommerce" ]]; then
             wp plugin install "$slug" --force --path="$WP_PATH"
-            wp plugin activate "$slug" --path="$WP_PATH"
+            plugin_action activate "$slug"
+            wp plugin is-active "$slug" --path="$WP_PATH"
         fi
 
         wp plugin activate hb-unified-commerce-suite --path="$WP_PATH"
@@ -121,25 +126,35 @@ test_private_plugin() {
     local prerequisites="$3"
     local url="${!url_variable:-}"
 
+    local source="private ZIP"
+    if [[ "$url_variable" == QLS_SERVICEPOINT_ZIP_URL && -z "$url" ]]; then
+        source="QLS public ZIP"
+        url="https://knowledge.qls.nl/hubfs/qlsgroup-woocommerce-service-points-v1.3.zip"
+    fi
     if [[ -z "$url" ]]; then
         skipped=$((skipped + 1))
         record "$name" "private ZIP" "n/a" "SKIPPED — missing \`$url_variable\`"
         return 0
     fi
 
-    clean_test_plugins
     local safe_name
     safe_name="$(echo "$url_variable" | tr '[:upper:]_' '[:lower:]-')"
-    local archive="$result_dir/${safe_name}.zip"
+    local archive="/tmp/hb-${safe_name}.zip"
     local log="$result_dir/private-${safe_name}.log"
 
     (
         set -Eeuo pipefail
+        clean_test_plugins
         echo "Testing $name from $url_variable"
         install_prerequisites "$prerequisites"
 
         mapfile -t before_plugins < <(wp plugin list --field=name --path="$WP_PATH" | sort)
-        download_private_zip "$url" "$archive"
+        # Do not send the private download credential to the public distribution.
+        if [[ "$source" == "QLS public ZIP" ]]; then
+            curl --fail --location --retry 2 --max-time 60 "$url" --output "$archive"
+        else
+            download_private_zip "$url" "$archive"
+        fi
 
         [[ -s "$archive" ]] || {
             echo "Downloaded ZIP is empty."
@@ -164,6 +179,7 @@ test_private_plugin() {
 
         for plugin in "${new_plugins[@]}"; do
             wp plugin activate "$plugin" --path="$WP_PATH"
+            wp plugin is-active "$plugin" --path="$WP_PATH"
         done
 
         wp plugin activate hb-unified-commerce-suite --path="$WP_PATH"
@@ -172,6 +188,7 @@ test_private_plugin() {
     ) >"$log" 2>&1
 
     local status=$?
+    rm -f "$archive"
     local version="unknown"
     if [[ -f "$result_dir/${safe_name}.installed-plugins" ]]; then
         first_plugin="$(head -n 1 "$result_dir/${safe_name}.installed-plugins")"
@@ -179,21 +196,21 @@ test_private_plugin() {
     fi
 
     if [[ "$status" -eq 0 ]]; then
-        record "$name" "private ZIP" "$version" "PASS"
+        record "$name" "$source" "$version" "PASS"
     else
         failures=$((failures + 1))
-        record "$name" "private ZIP" "$version" "FAIL"
+        record "$name" "$source" "$version" "FAIL"
         echo "::error title=Premium plugin compatibility failed::$name failed. See $(basename "$log")."
         cat "$log"
     fi
 }
 
 test_public_stack() {
-    clean_test_plugins
     local log="$result_dir/combined-public-stack.log"
 
     (
         set -Eeuo pipefail
+        clean_test_plugins
         while IFS='|' read -r name slug prerequisites; do
             [[ -z "$name" || "$name" == \#* ]] && continue
             install_prerequisites "$prerequisites"
@@ -202,7 +219,8 @@ test_public_stack() {
             fi
         done < "$GITHUB_WORKSPACE/tests/compatibility/public-plugins.txt"
 
-        wp plugin activate --all --path="$WP_PATH"
+        plugin_action activate --all
+        wp plugin is-active trustpilot-reviews --path="$WP_PATH"
         run_smoke "Combined public plugin stack"
     ) >"$log" 2>&1
 
