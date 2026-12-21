@@ -63,6 +63,10 @@ class SubscriptionAdmin {
         add_action('woocommerce_process_shop_order_meta', [$this, 'normalize_order_type_posted_status'], 5, 2);
         add_action('woocommerce_process_shop_order_meta', [$this, 'save_order_type_screen'], 60, 2);
         add_action('shutdown', [$this, 'process_deferred_order_type_sync'], 20);
+        add_filter('wc_order_is_editable', [$this, 'allow_active_subscription_edits'], 10, 2);
+        add_filter('woocommerce_prevent_adjust_line_item_product_stock', [$this, 'prevent_subscription_stock_adjustment'], 10, 2);
+        add_action('woocommerce_ajax_order_items_added', [$this, 'sync_added_subscription_items'], 100, 2);
+        add_action('woocommerce_ajax_order_items_removed', [$this, 'sync_removed_subscription_items'], 100, 4);
         add_action('woocommerce_before_save_order_items', [$this, 'capture_subscription_item_prices'], 1, 2);
         add_action('woocommerce_before_save_order_item', [$this, 'preserve_subscription_item_prices'], 100);
         add_action('woocommerce_saved_order_items', [$this, 'recalculate_saved_subscription_items'], 100, 2);
@@ -1309,6 +1313,38 @@ class SubscriptionAdmin {
             }
         }
         $item->update_meta_data('_hb_ucs_subscription_catalog_unit_price', (float) $item->get_subtotal() / (float) $item->get_quantity());
+    }
+
+    public function allow_active_subscription_edits($editable, $order): bool {
+        return $editable || (
+            $order instanceof \WC_Order
+            && $order->get_type() === $this->orderType->get_type()
+            && $order->has_status('processing')
+            && $this->get_subscription_status_for_order($order) === 'active'
+            && current_user_can('edit_shop_orders')
+            && current_user_can('edit_shop_order', $order->get_id())
+        );
+    }
+
+    // Only the actual renewal order should move inventory, never its template.
+    public function prevent_subscription_stock_adjustment($prevent, $item): bool {
+        return $prevent || ($item instanceof \WC_Order_Item_Product
+            && $item->get_order_id() > 0
+            && get_post_type($item->get_order_id()) === $this->orderType->get_type());
+    }
+
+    // Add/remove requests may finish without ever firing woocommerce_saved_order_items.
+    public function sync_added_subscription_items($items, $order): void {
+        if ($items && $this->get_subscription_order($order)) {
+            $this->recalculate_saved_subscription_items($order->get_id(), []);
+        }
+    }
+
+    public function sync_removed_subscription_items($itemId, $item, $stockChange, $order): void {
+        if ($itemId && $this->get_subscription_order($order)) {
+            // WooCommerce already recalculated taxes and totals before this hook.
+            $this->service->get_repository()->sync_order_type_self($order->get_id(), false);
+        }
     }
 
     public function recalculate_saved_subscription_items(int $orderId, array $posted): void {

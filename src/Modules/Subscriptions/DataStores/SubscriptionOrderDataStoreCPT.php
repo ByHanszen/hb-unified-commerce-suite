@@ -2,6 +2,7 @@
 
 namespace HB\UCS\Modules\Subscriptions\DataStores;
 
+use HB\UCS\Modules\Subscriptions\OrderTypes\SubscriptionOrderType;
 use HB\UCS\Modules\Subscriptions\Orders\HB_UCS_Subscription_Order;
 
 if (!defined('ABSPATH')) exit;
@@ -36,6 +37,12 @@ class SubscriptionOrderDataStoreCPT extends \WC_Order_Data_Store_CPT {
 
         if (!$order instanceof HB_UCS_Subscription_Order) {
             return $items;
+        }
+
+        // For materialized subscriptions an empty set is authoritative. Falling back
+        // to the previous snapshot would resurrect the last deleted product.
+        if ($type === 'line_item' && $order->get_storage_version() === SubscriptionOrderType::PHASE3_STORAGE_VERSION) {
+            return [];
         }
 
         $legacy = $this->get_order_type_subscription_data($order);
