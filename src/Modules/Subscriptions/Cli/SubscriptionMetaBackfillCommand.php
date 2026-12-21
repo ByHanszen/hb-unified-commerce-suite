@@ -88,7 +88,7 @@ class SubscriptionMetaBackfillCommand {
             }
 
             $storageVersion = (string) $order->get_meta(SubscriptionOrderType::STORAGE_VERSION_META, true);
-            if ($storageVersion !== SubscriptionOrderType::PHASE2_STORAGE_VERSION) {
+            if ($storageVersion === '') {
                 $order->update_meta_data(SubscriptionOrderType::STORAGE_VERSION_META, SubscriptionOrderType::PHASE2_STORAGE_VERSION);
             }
 

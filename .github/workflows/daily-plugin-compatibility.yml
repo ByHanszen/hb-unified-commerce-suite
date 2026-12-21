@@ -100,6 +100,8 @@ jobs:
         run: |
           plugin_tests="$WP_PATH/wp-content/plugins/hb-unified-commerce-suite/tests"
           php "$plugin_tests/subscriptions/item-persistence.php"
+          HB_UCS_TEST_HPOS=yes php "$plugin_tests/subscriptions/item-ajax.php"
+          HB_UCS_TEST_HPOS=no php "$plugin_tests/subscriptions/item-ajax.php"
           php "$plugin_tests/audit/renewal-recovery.php"
           php "$plugin_tests/audit/bundle-pricing.php"
           HB_UCS_TEST_HPOS=no php "$plugin_tests/audit/runtime-regressions.php"

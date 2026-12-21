@@ -2,6 +2,12 @@
 
 Alle noemenswaardige wijzigingen aan deze plugin worden in dit bestand bijgehouden.
 
+## [0.5.13] - 2026-12-21
+
+### Fixed
+- Het abonnementstype wordt geregistreerd voordat de B2B-module een bestelling uit de objectcache leest. Zo blijft het abonnementsnummer behouden bij het toevoegen, opslaan en verwijderen van producten met HPOS en Redis.
+- Bevoegde beheerders kunnen producten van actieve abonnementen bewerken zonder de betaalstatus te veranderen. De productregels voor toekomstige verlengingen worden ook na direct toevoegen of verwijderen bijgewerkt. Het bewerken van de abonnementsregels past de productvoorraad niet aan.
+
 ## [0.5.12] - 2026-12-14
 
 ### Fixed

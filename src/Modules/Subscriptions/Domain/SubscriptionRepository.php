@@ -1221,9 +1221,14 @@ class SubscriptionRepository {
             $orderKey = wc_generate_order_key();
         }
 
+        // A product snapshot must never demote a subscription with native WooCommerce lines.
+        $storageVersion = get_post_meta($orderId, SubscriptionOrderType::STORAGE_VERSION_META, true);
+        $usesProductLines = $storageVersion === SubscriptionOrderType::PHASE3_STORAGE_VERSION
+            || $this->order_has_real_order_items($orderId, 'line_item');
+
         $metaMap = [
             SubscriptionOrderType::LEGACY_POST_ID_META => (int) ($legacy['legacy_post_id'] ?? ($legacy['id'] ?? 0)),
-            SubscriptionOrderType::STORAGE_VERSION_META => SubscriptionOrderType::PHASE2_STORAGE_VERSION,
+            SubscriptionOrderType::STORAGE_VERSION_META => $usesProductLines ? SubscriptionOrderType::PHASE3_STORAGE_VERSION : SubscriptionOrderType::PHASE2_STORAGE_VERSION,
             '_order_key' => $orderKey,
             '_customer_user' => (int) ($legacy['customer_id'] ?? 0),
             '_payment_method' => (string) ($legacy['payment_method'] ?? ''),
@@ -1516,7 +1521,7 @@ class SubscriptionRepository {
         }
     }
 
-    private function order_has_real_order_items(int $orderId): bool {
+    private function order_has_real_order_items(int $orderId, string $type = ''): bool {
         if ($orderId <= 0) {
             return false;
         }
@@ -1527,12 +1532,14 @@ class SubscriptionRepository {
         }
 
         $table = $wpdb->prefix . 'woocommerce_order_items';
-        $count = (int) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM {$table} WHERE order_id = %d",
-            $orderId
-        ));
+        $query = "SELECT 1 FROM {$table} WHERE order_id = %d";
+        $args = [$orderId];
+        if ($type !== '') {
+            $query .= ' AND order_item_type = %s';
+            $args[] = $type;
+        }
 
-        return $count > 0;
+        return (bool) $wpdb->get_var($wpdb->prepare($query . ' LIMIT 1', $args));
     }
 
     private function normalize_selected_attribute_key(string $key): string {

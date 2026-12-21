@@ -22,7 +22,10 @@ class SubscriptionOrderType {
     public function init(): void {
         add_filter('woocommerce_data_stores', [$this, 'register_data_store']);
         add_filter('woocommerce_order_data_store', [$this, 'register_hybrid_order_data_store'], 1001);
-        add_action('init', [$this, 'register'], 11);
+        // B2B reads the order at priority 1. WC_Data::__wakeup() resets its ID to
+        // zero if the cached subscription is restored before its type is registered.
+        add_action('woocommerce_after_register_post_type', [$this, 'register'], 0);
+        add_action('init', [$this, 'register'], 11); // Fallback when WC skips post type registration.
     }
 
     public function get_type(): string {
