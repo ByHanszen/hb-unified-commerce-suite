@@ -2,6 +2,11 @@
 
 Alle noemenswaardige wijzigingen aan deze plugin worden in dit bestand bijgehouden.
 
+## [0.6.1] - 2026-12-22
+
+### Fixed
+- De knop ‘Selecteer servicepunt’ en het gekozen QLS-servicepunt gebruiken de volledige breedte van de verzendregel. Lange namen lopen door op de volgende regel, ook op mobiel.
+
 ## [0.6.0] - 2026-12-22
 
 ### Added

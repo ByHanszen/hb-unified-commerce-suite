@@ -2,7 +2,25 @@
 .shipping_method:checked ~ .hb-qls-rate,
 .shipping_method[type="hidden"] ~ .hb-qls-rate,
 .hb-qls-rate.is-selected { display: block !important; }
+/* The wrapper, not the button, is the grid item next to the shipping radio and label. */
+form.checkout ul#shipping_method li > .hb-qls-rate {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
 .hb-qls-status { display: block; overflow-wrap: anywhere; }
+form.checkout ul#shipping_method .hb-qls-rate > .hb-qls-select,
+form.checkout ul#shipping_method .hb-qls-rate > .hb-qls-status:not(:empty) {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
 body.hb-ucs-qls-servicepoint-open { overflow: hidden; }
 
 dialog.hb-qls-picker {
