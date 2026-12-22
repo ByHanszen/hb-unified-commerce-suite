@@ -11,12 +11,12 @@ const origin = 'https://embed.pakketdienstqls.nl';
 const choice = { action: 'qlsLocatorServicePointSelected', servicepoint_code: 'SP-01',
     servicepoint: { name: 'Spar <b>Heinenoord</b>' } };
 function rates(id, selected = true, company = 'company-' + id) {
-    return '<ul><li><input class="shipping_method" name="shipping_method[0]" id="home" ' +
+    return '<ul id="shipping_method" class="woocommerce-shipping-methods"><li><input class="shipping_method" name="shipping_method[0]" id="home" ' +
         'type="radio" value="flat_rate:1" ' + (selected ? '' : 'checked') + '></li>' +
         (id ? `<li><input class="shipping_method" id="pickup" type="radio" name="shipping_method[0]"
             value="qlssp:${id}" ${selected ? 'checked' : ''}><label for="pickup">PostNL</label>
             <span class="hb-qls-rate" data-company="${company}" data-package="0" data-rate="qlssp:${id}">
-            <button type="button" class="hb-qls-select" hidden>Selecteer servicepunt</button>
+            <button type="button" class="button alt hb-qls-select" hidden>Selecteer servicepunt</button>
             <span class="hb-qls-status" role="status">Laden</span></span></li>` : '') + '</ul>';
 }
 async function run(browser, late) {
@@ -115,6 +115,7 @@ async function run(browser, late) {
     try {
         await run(browser, false);
         await run(browser, true);
+        await require('./layout.cjs')(browser, { css, js, jquery, origin, rates });
         await require('../checkout/browser.cjs')(browser);
     } finally { await browser.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });
