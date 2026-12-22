@@ -2,6 +2,11 @@
 
 Alle noemenswaardige wijzigingen aan deze plugin worden in dit bestand bijgehouden.
 
+## [0.6.2] - 2026-12-22
+
+### Fixed
+- De servicepuntknop volgt de knopstijl van Elementor of het thema. De WooCommerce-klassen die de paarse achtergrond oplegden zijn verwijderd.
+
 ## [0.6.1] - 2026-12-22
 
 ### Fixed
