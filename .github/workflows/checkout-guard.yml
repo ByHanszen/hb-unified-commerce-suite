@@ -1,0 +1,80 @@
+name: Checkout guard integration
+on:
+  pull_request:
+    paths:
+      - 'src/Modules/CheckoutGuard/**'
+      - 'src/Modules/QLS/**'
+      - 'tests/checkout/**'
+      - '.github/workflows/checkout-guard.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MARIADB_DATABASE: wordpress
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      WP_PATH: /tmp/wordpress
+      DB_NAME: wordpress
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_HOST: 127.0.0.1:3306
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: curl, dom, intl, mbstring, mysqli, zip
+          tools: wp-cli
+          coverage: none
+      - name: Install disposable WordPress shop
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq mariadb-client rsync unzip
+          bash tests/compatibility/bootstrap-wordpress.sh
+          cd "$WP_PATH"
+          wp option update home http://127.0.0.1:8951
+          wp option update siteurl http://127.0.0.1:8951
+          wp option update permalink_structure ''
+          wp config set DISABLE_WP_CRON true --raw
+          mkdir -p wp-content/mu-plugins
+          echo "<?php add_filter('pre_wp_mail', '__return_true');" >wp-content/mu-plugins/offline.php
+      - name: Policy, mobile, desktop and QLS
+        run: |
+          php tests/checkout/policy.php
+          npm install --no-save --ignore-scripts --no-audit playwright@1.56.1 jquery@3.7.1
+          npx --no-install playwright install --only-shell chromium
+          node tests/qls/checkout.cjs
+      - name: WordPress modes, offline orders and real browser
+        run: |
+          cd "$WP_PATH"
+          trap 'grep -E "Fatal error|Uncaught|PHP Warning" wp-content/debug.log | tail -n 8 || true' ERR
+          tests="$WP_PATH/wp-content/plugins/hb-unified-commerce-suite/tests/checkout"
+          read -r product classic block home pickup < <(wp eval-file "$tests/fixture.php" | tail -n 1)
+          for mode in off monitor active; do php "$tests/wordpress.php" "$mode"; done
+          php -S 127.0.0.1:8951 -t "$WP_PATH" >/tmp/hb-http.log 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          export NODE_PATH="$GITHUB_WORKSPACE/node_modules"
+          result=0
+          for kind in classic blocks; do
+            page="$classic"
+            if [[ "$kind" == blocks ]]; then page="$block"; fi
+            wp option update woocommerce_checkout_page_id "$page"
+            python3 "$tests/live.py" "$product" "$classic" "$block" "$home" "$pickup" "$kind" || result=1
+            node "$tests/storefront.cjs" "$product" "$page" "$kind" || result=1
+          done
+          exit "$result"

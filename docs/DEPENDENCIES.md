@@ -224,3 +224,10 @@ Werk dit document minimaal bij als één van deze dingen verandert:
 - een nieuwe externe integratie wordt toegevoegd;
 - een HPOS-, Mollie-, Elementor- of WP-CLI pad verandert;
 - release- of deploymentflow verandert.
+
+## Checkout & verzendcontrole (0.6.0)
+
+- Optioneel via `hb_ucs_settings.modules.checkout_guard`. De onafhankelijke instellingen staan in `hb_ucs_shipping_guard`. De oude checkout-optie wordt niet hergebruikt.
+- WooCommerce klassieke checkout met orderoverzicht en jQuery of Checkout Block met Store API, wc-blocks-checkout, wc-blocks-data-store, wp-data, wp-element en wp-plugins. De blokweergave gebruikt de experimentele SlotFill ExperimentalOrderMeta. Test deze na WooCommerce-updates.
+- Verzendmethodes, zones, prijsberekening, B2B-toegang, betaalmethoden en QLS-validatie blijven bij hun huidige eigenaar. De module hoeft de B2B-module niet te activeren om de tariefkeuzelijst te lezen.
+- Optioneel LiteSpeed Cache. Externe CDN-regels, Checkout Blocks-ondersteuning van vervoerders en betaalproviders moeten per omgeving worden gecontroleerd. Zie [beheer en tests](CHECKOUT.md).

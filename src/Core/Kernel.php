@@ -11,9 +11,17 @@ class Kernel {
         // Init settings/admin UI
         (new Settings())->init();
 
+        if (is_admin()) {
+            (new \HB\UCS\Modules\CheckoutGuard\Admin())->init();
+        }
+
         // Modules toggles
         $settings = get_option('hb_ucs_settings', []);
         $mods = $settings['modules'] ?? [];
+
+        if (!empty($mods['checkout_guard']) && class_exists('WooCommerce')) {
+            (new \HB\UCS\Modules\CheckoutGuard\Module())->init();
+        }
 
         if (!empty($mods['invoice_email']) && class_exists('HB\\UCS\\Modules\\Customers\\InvoiceEmailModule')) {
             (new \HB\UCS\Modules\Customers\InvoiceEmailModule())->init();

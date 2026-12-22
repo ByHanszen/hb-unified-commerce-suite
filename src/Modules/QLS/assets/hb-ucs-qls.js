@@ -7,6 +7,7 @@
     const origin = 'https://embed.pakketdienstqls.nl';
     const rateSelector = 'form.checkout .hb-qls-rate';
     const methodSelector = 'form.checkout [name="shipping_method[0]"]';
+    const isServicePoint = value => value === 'qlssp' || value.startsWith('qlssp:');
     let selected = null;
     let picker = null;
 
@@ -14,7 +15,7 @@
     function current() {
         const method = Array.from(document.querySelectorAll(methodSelector)).find(el =>
             !el.disabled && (el.checked || el.type === 'hidden' || el.tagName === 'SELECT'));
-        if (!method || !method.value.startsWith('qlssp:')) return null;
+        if (!method || !isServicePoint(method.value)) return null;
         const form = method.form;
         const row = Array.from(form.querySelectorAll('.hb-qls-rate')).find(el =>
             el.dataset.package === '0' && el.dataset.rate === method.value);
@@ -161,7 +162,7 @@
     // Capture the customer's choice before WooCommerce replaces the review.
     document.addEventListener('change', event => {
         if (event.target.matches(methodSelector)) {
-            if (event.isTrusted && event.target.value.startsWith('qlssp:')) openPicker();
+            if (event.isTrusted && isServicePoint(event.target.value)) openPicker();
             else sync();
         } else if (event.target.matches('form.checkout [name$="_country"], form.checkout [name$="_postcode"], #ship-to-different-address-checkbox')) {
             sync();
@@ -169,7 +170,7 @@
     }, true);
     document.addEventListener('click', event => {
         if (event.isTrusted && event.target.matches(methodSelector + '[type="radio"]:checked') &&
-            event.target.value.startsWith('qlssp:')) {
+            isServicePoint(event.target.value)) {
             // Clicking a preselected rate does not emit another change.
             openPicker();
         } else if (event.target.closest(rateSelector + ' .hb-qls-select')) {
