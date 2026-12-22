@@ -14,7 +14,7 @@ require dirname(__DIR__, 5) . '/wp-load.php';
 if (wp_get_environment_type() !== 'local') exit(2);
 require_once ABSPATH . 'wp-admin/includes/template.php';
 function guard_ok($test, $key) {
-    if (!$test) throw new RuntimeException('Failed '. $key);
+    if (!$test) { fwrite(STDERR, 'Failed '. $key . PHP_EOL); exit(1); }
     ++$GLOBALS['checks'];
 }
 function find_module($hook) {

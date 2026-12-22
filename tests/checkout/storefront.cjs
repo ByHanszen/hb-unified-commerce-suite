@@ -14,7 +14,14 @@ const base = 'http://127.0.0.1:8951/';
             await page.goto(base + '?add-to-cart=' + product);
             await page.goto(base + '?page_id=' + pageId);
             const panel = page.locator('.hb-ucs-panel:visible').first();
-            await panel.waitFor();
+            await panel.waitFor().catch(async error => {
+                console.error('Checkout availability', await page.evaluate(() => ({
+                    form: !!document.querySelector('form.checkout'), block: !!document.querySelector('.wc-block-checkout'),
+                    guard: !!window.hbUcsShipping?.started, slot: !!window.wc?.blocksCheckout?.ExperimentalOrderMeta,
+                    packages: !!window.wp?.data?.select('wc/store/cart')?.getCartData()?.extensions?.['hb-ucs']
+                })));
+                throw error;
+            });
             if (kind === 'classic') {
                 const pickup = page.locator('input[name="shipping_method[0]"][value^="local_pickup:"]');
                 await pickup.check();
