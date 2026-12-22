@@ -5,6 +5,7 @@ Alle noemenswaardige wijzigingen aan deze plugin worden in dit bestand bijgehoud
 ## [0.6.1] - 2026-12-22
 
 ### Fixed
+- De servicepuntknop volgt de knopstijl van Elementor of het thema. De WooCommerce-klassen die de paarse achtergrond oplegden zijn verwijderd.
 - De knop ‘Selecteer servicepunt’ en het gekozen QLS-servicepunt gebruiken de volledige breedte van de verzendregel. Lange namen lopen door op de volgende regel, ook op mobiel.
 
 ## [0.6.0] - 2026-12-22

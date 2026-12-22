@@ -16,7 +16,7 @@ function rates(id, selected = true, company = 'company-' + id) {
         (id ? `<li><input class="shipping_method" id="pickup" type="radio" name="shipping_method[0]"
             value="qlssp:${id}" ${selected ? 'checked' : ''}><label for="pickup">PostNL</label>
             <span class="hb-qls-rate" data-company="${company}" data-package="0" data-rate="qlssp:${id}">
-            <button type="button" class="button alt hb-qls-select" hidden>Selecteer servicepunt</button>
+            <button type="button" class="hb-qls-select" hidden>Selecteer servicepunt</button>
             <span class="hb-qls-status" role="status">Laden</span></span></li>` : '') + '</ul>';
 }
 async function run(browser, late) {
@@ -116,6 +116,7 @@ async function run(browser, late) {
         await run(browser, false);
         await run(browser, true);
         await require('./layout.cjs')(browser, { css, js, jquery, origin, rates });
+        await require('./elementor.cjs')(browser, { css, js, jquery, origin });
         await require('../checkout/browser.cjs')(browser);
     } finally { await browser.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });

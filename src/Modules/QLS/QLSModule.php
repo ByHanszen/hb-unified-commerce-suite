@@ -112,7 +112,7 @@ class QLSModule {
         ?>
         <span class="hb-qls-rate" data-company="<?php echo esc_attr($company); ?>"
               data-package="<?php echo esc_attr((string) $index); ?>" data-rate="<?php echo esc_attr($rate->get_id()); ?>">
-            <button type="button" class="button alt hb-qls-select" hidden><?php esc_html_e('Selecteer servicepunt', 'hb-ucs'); ?></button>
+            <button type="button" class="hb-qls-select" hidden><?php esc_html_e('Selecteer servicepunt', 'hb-ucs'); ?></button>
             <span class="hb-qls-status" role="status"><?php esc_html_e('De locatiekiezer wordt geladen. Vernieuw de pagina als dit bericht blijft staan.', 'hb-ucs'); ?></span>
         </span>
         <?php

@@ -77,9 +77,15 @@ foreach (['cart', 'block', 'endpoint', 'other', 'checkout', 'ajax'] as $page) {
             check(str_contains($html, 'data-company="company-&quot;&amp;' . $id . '"'), 'escaped instance setting');
             check(str_contains($html, 'data-rate="qlssp:' . $id . '"'), 'rate identity');
             check(substr_count($html, 'type="button"') === 1, 'one non-submit button');
+            check(str_contains($html, 'class="hb-qls-select" hidden'), 'use theme styling without WooCommerce button classes');
         }
     } else {
         check($hooks[$rateHook] === $vendor, 'preserve other pages');
     }
 }
-echo "QLS checkout hook checks passed.\n";
+if (($argv[1] ?? '') === '--render') {
+    // Let the browser test exercise the markup from the real PHP renderer.
+    $module->render_servicepoint_rate(new TestRate('qlssp', 21), 0);
+} else {
+    echo "QLS checkout hook checks passed.\n";
+}
