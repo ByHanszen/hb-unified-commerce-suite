@@ -62,4 +62,12 @@ $excluded = Cache::exclude(['existing']);
 foreach (['existing','jquery/jquery.','hb-ucs-guard','hb-ucs-qls.js','woocommerce/assets/js/frontend/checkout'] as $file)
     check_guard(in_array($file,$excluded,true), 'script '.$file);
 check_guard($excluded===Cache::exclude($excluded),'exclusions idempotent');
+$handles = Cache::handles([
+    'wc-checkout'=>(object)['deps'=>['jquery'], 'src'=>'wc.js'],
+    'jquery'=>(object)['deps'=>['jquery-core'], 'src'=>''],
+    'jquery-core'=>(object)['deps'=>['jquery'], 'src'=>'jquery.js'],
+    'external'=>(object)['deps'=>[], 'src'=>'/qlsgroup-woocommerce-service-points/main.js'],
+    'other'=>(object)['deps'=>[], 'src'=>'other.js'],
+]);
+check_guard(isset($handles['jquery-core'], $handles['external']) && !isset($handles['other']), 'bounded dependency traversal');
 echo "Checkout guard: $checks checks passed\n";

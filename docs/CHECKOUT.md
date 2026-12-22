@@ -19,9 +19,9 @@ Orderhistorie bevat de laatste 32 gebeurtenissen uit de winkelwagensessie. Die v
 
 ## Cache
 
-Sluit de echte winkelwagen- en checkoutpaden, WooCommerce AJAX en dynamische Store API-routes (ook via rest_route) uit van paginacache in de reverse proxy en Cloudflare. Respecteer no-store en WooCommerce-sessiecookies. De plugin kan een al bestaande CDN-hit niet tegenhouden. Controleer apart als gast en in een tweede schone sessie of namen, prijzen, keuzes en aantallen gescheiden blijven. Diagnostiek → Checkout controleren toont de headers van de huidige browsersessie. Gebruik een gevulde testwinkelwagen.
+Sluit de echte winkelwagen- en checkoutpaden, WooCommerce AJAX en dynamische Store API-routes (ook via rest_route) uit van paginacache in de reverse proxy en Cloudflare. Respecteer no-store en WooCommerce-sessiecookies. De plugin kan een al bestaande CDN-hit niet tegenhouden. Controleer apart als gast en in een tweede schone sessie of namen, prijzen, keuzes en aantallen gescheiden blijven. Diagnose → Checkout controleren toont de headers van de huidige browsersessie. Gebruik een gevulde testwinkelwagen.
 
-Bij scriptoptimalisatie moeten jQuery en de WooCommerce-afhankelijkheden vóór de controlescripts beschikbaar zijn. Test LiteSpeed combine, defer en delay elk apart, ook zonder eerdere muisbeweging. Schakel optimalisatie voor de twee pagina's uit als andere scripts de volgorde nog wijzigen. Herhaal deze controle bij een ander thema of een nieuwe cacheplugin.
+De afzonderlijke Rocket Loader-optie markeert scripts en hun geregistreerde afhankelijkheden op winkelwagen en checkout. De LiteSpeed-optie voor volledige uitsluiting schakelt paginaoptimalisatie alleen op die pagina’s uit. Bij scriptoptimalisatie moeten jQuery en de WooCommerce-afhankelijkheden vóór de controlescripts beschikbaar zijn. Test LiteSpeed combine, defer en delay elk apart, ook zonder eerdere muisbeweging. Schakel optimalisatie voor de twee pagina's uit als andere scripts de volgorde nog wijzigen. Herhaal deze controle bij een ander thema of een nieuwe cacheplugin.
 
 ## Automatische tests
 

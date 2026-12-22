@@ -21,6 +21,7 @@ final class Settings {
         'health' => 'Controleer het laden van tarieven en bied herstel aan',
         'cache' => 'Bescherm dynamische pagina’s en WooCommerce-verzoeken tegen paginacache',
         'scripts' => 'Bescherm de volgorde van checkout-scripts bij optimalisatie',
+        'rocket' => 'Sluit checkout-scripts en hun afhankelijkheden uit van Cloudflare Rocket Loader',
         'no_optimize' => 'Schakel LiteSpeed-paginaoptimalisatie volledig uit op winkelwagen en checkout',
         'history' => 'Bewaar het verzendverloop bij de bestelling',
         'debug' => 'Bewaar tijdelijk technische gebeurtenissen',

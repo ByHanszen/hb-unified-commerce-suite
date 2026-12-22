@@ -53,6 +53,10 @@ def proof(pack, rate, accept=True):
 def legacy(store, method):
     page = store.call('?page_id=' + classic)
     assert 'hb-ucs-guard.js' in page
+    for script in ('jquery-core-js', 'wc-checkout-js', 'hb-ucs-guard-js', 'hb-ucs-guard-js-extra'):
+        tag = re.search(r'<script[^>]+id=["\']' + script + r'["\'][^>]*>', page)[0]
+        assert 'data-no-defer="1"' in tag and 'data-no-optimize="1"' in tag, tag
+        assert 'data-cfasync="false"' in tag and (' src=' not in tag or tag.index('data-cfasync') < tag.index(' src='))
     nonce = re.search(r'name="woocommerce-process-checkout-nonce" value="([^"]+)', page)[1]
     review = re.search(r'"update_order_review_nonce"\s*:\s*"([^"]+)', page)[1]
     data = {'billing_' + key: val for key, val in address.items()}
