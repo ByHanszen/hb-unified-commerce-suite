@@ -45,6 +45,7 @@ final class History {
         if (WC()->session) {
             WC()->session->__unset(self::SESSION);
             WC()->session->__unset('hb_ucs_guard_confirmed');
+            WC()->session->__unset('hb_ucs_guard_offers');
         }
     }
 }

@@ -21,6 +21,7 @@ final class Settings {
         'health' => 'Controleer het laden van tarieven en bied herstel aan',
         'cache' => 'Bescherm dynamische pagina’s en WooCommerce-verzoeken tegen paginacache',
         'scripts' => 'Bescherm de volgorde van checkout-scripts bij optimalisatie',
+        'no_optimize' => 'Schakel LiteSpeed-paginaoptimalisatie volledig uit op winkelwagen en checkout',
         'history' => 'Bewaar het verzendverloop bij de bestelling',
         'debug' => 'Bewaar tijdelijk technische gebeurtenissen',
         'delete' => 'Verwijder instellingen bij deïnstallatie (orderhistorie blijft bewaard)',
@@ -39,7 +40,7 @@ final class Settings {
 
     public static function defaults(): array {
         return array_merge(array_fill_keys(array_keys(self::FLAGS), true), self::TEXTS, [
-            'mode' => 'monitor', 'debug' => false, 'delete' => false, 'pairs_enabled' => false,
+            'mode' => 'monitor', 'no_optimize' => false, 'debug' => false, 'delete' => false, 'pairs_enabled' => false,
             'pickup_ids' => ['local_pickup', 'pickup_location'], 'pairs' => [], 'days' => 7,
         ]);
     }

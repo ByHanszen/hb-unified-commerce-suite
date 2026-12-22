@@ -20,6 +20,11 @@ final class Cache {
                 return $response;
             }, 99, 3);
         }
+        if ($s['no_optimize']) {
+            add_action('wp', static function () {
+                if ((is_cart() || is_checkout()) && !defined('LITESPEED_NO_OPTM')) define('LITESPEED_NO_OPTM', true);
+            }, 1);
+        }
         if ($s['scripts']) {
             foreach (['litespeed_optm_js_defer_exc', 'litespeed_optm_gm_js_exc', 'litespeed_optimize_js_excludes'] as $hook) {
                 add_filter($hook, [self::class, 'exclude']);
@@ -35,6 +40,7 @@ final class Cache {
 
     public static function exclude($list): array {
         // LiteSpeed can build its list before the main query is ready.
+        if (did_action('wp') && !is_checkout() && !is_cart()) return (array) $list;
         $files = ['hb-ucs-guard', 'hb-ucs-qls.js', 'wc_checkout_params', 'hbUcsShipping',
             'woocommerce/assets/js/frontend/checkout', 'woocommerce/assets/js/frontend/cart.',
             'woocommerce/assets/js/frontend/country-select', 'woocommerce/assets/js/frontend/address-i18n',

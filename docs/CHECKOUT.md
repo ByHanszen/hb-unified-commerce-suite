@@ -41,3 +41,5 @@ python3 tests/checkout/live.py "$product" "$classic" "$block" "$home" "$pickup" 
 ```
 
 Verwijder de wegwerpinstallatie na afloop. Herhaal de live acceptatietest afzonderlijk met de gebruikte plugins, betaalproviders en CDN op staging.
+
+De aanvullende WordPress-test controleert in afzonderlijke processen de hoofdschakelaar, beide modi, rechten, twee pakketten en het wijzigen van verzendregels. Gebruik op de tijdelijke installatie vanuit de geïnstalleerde pluginmap `for mode in off monitor active; do php tests/checkout/wordpress.php "$mode"; done`. De browserproef `node tests/checkout/storefront.cjs "$product" "$page" "$kind"` gebruikt de actieve pagina met de bijbehorende modus classic of blocks.

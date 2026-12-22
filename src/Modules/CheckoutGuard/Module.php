@@ -11,6 +11,7 @@ final class Module {
     private array $s;
     private bool $active;
     private bool $classicValidated = false;
+    private array $expectedLines = [];
 
     public function init(): void {
         $this->s = Settings::read();
@@ -74,9 +75,14 @@ final class Module {
     public function render(): void {
         $packs = $this->packages();
         if (!$this->active || !$packs) return;
+        $offers = [];
+        foreach ($packs as $pack) {
+            $offers[$pack['index']] = ['scope' => $pack['scope'], 'rates' => $pack['rates']];
+        }
+        WC()->session->set('hb_ucs_guard_offers', $offers);
         echo '<tr class="hb-ucs-shipping"><td colspan="2"><div class="hb-ucs-panel" data-hb-rates="' .
             esc_attr(wp_json_encode($packs)) . '">';
-        if ($this->s['health']) echo esc_html($this->s['loading']);
+        if ($this->s['health']) echo '<noscript>' . esc_html($this->s['loading']) . '</noscript>';
         echo '</div></td></tr>';
     }
 
@@ -111,16 +117,20 @@ final class Module {
         if (!is_string($data) || !WC()->session) return;
         if (!preg_match('/(?:^|&)hb_ucs_shipping=([^&]*)/', $data, $match)) return;
         $proof = $this->decode(urldecode($match[1]));
-        foreach ((array) WC()->session->get('hb_ucs_guard_confirmed', []) as $index => $record) {
-            if (!isset($proof[$index])) continue;
-            $p = $proof[$index];
-            if (is_array($p) && ($p['explicit'] ?? false) === true && ($p['token'] ?? '') === $record['token']) {
-                History::record($this->s, 'Keuze ontvangen', $index, $record);
-            }
+        $confirmed = [];
+        foreach ((array) WC()->session->get('hb_ucs_guard_offers', []) as $index => $offer) {
+            $p = $proof[$index] ?? null;
+            if (!is_array($p) || !is_string($p['id'] ?? null) || ($p['explicit'] ?? false) !== true) continue;
+            $rate = $offer['rates'][$p['id']] ?? null;
+            if (!$rate || ($p['token'] ?? '') !== $rate['token'] || ($rate['check'] && ($p['pickup'] ?? false) !== true)) continue;
+            $confirmed[$index] = $rate + ['scope' => $offer['scope'], 'time' => time()];
+            History::record($this->s, 'Keuze ontvangen', $index, $rate);
         }
+        WC()->session->set('hb_ucs_guard_confirmed', $confirmed);
     }
 
     public function classic($data, $errors): void {
+        $this->classicValidated = false;
         if (is_admin() && !wp_doing_ajax()) return;
         if (wp_doing_cron() || is_wc_endpoint_url('order-pay') || !WC()->cart || !WC()->cart->needs_shipping()) return;
         $proof = $this->decode(wp_unslash($_POST['hb_ucs_shipping'] ?? ''));
@@ -132,7 +142,10 @@ final class Module {
     }
 
     public function save($order): void {
-        if ($this->classicValidated && $this->s['history']) History::save($order);
+        if (!$this->classicValidated) return;
+        $this->classicValidated = false;
+        if (!$this->matchesOrder($order)) throw new \Exception($this->s['invalid']);
+        if ($this->s['history']) History::save($order);
     }
 
     public function block($order, $request): void {
@@ -140,21 +153,42 @@ final class Module {
         if ($request->get_method() !== 'POST' || !preg_match('~/checkout/?$~', $request->get_route())
             || !WC()->cart || !WC()->cart->needs_shipping()) return;
         $proof = $this->decode($request['extensions']['hb-ucs']['proof'] ?? '');
-        if (!$this->validate($proof, null)) {
+        if (!$this->validate($proof, null) || !$this->matchesOrder($order)) {
             throw new RouteException('hb_ucs_shipping', $this->s['invalid'], 409);
         }
         if ($this->s['history']) History::save($order);
     }
 
+    // A late extension can still replace lines between checkout validation and order creation.
+    private function matchesOrder($order): bool {
+        if (!$this->active || !$this->s['enforce']) return true;
+        $actual = [];
+        foreach ($order->get_shipping_methods() as $line) {
+            $actual[] = [$line->get_method_id(), (int) $line->get_instance_id(),
+                wc_format_decimal((float) $line->get_total() + (float) $line->get_total_tax(), wc_get_price_decimals())];
+        }
+        sort($actual);
+        sort($this->expectedLines);
+        if ($actual === $this->expectedLines) return true;
+        History::record($this->s, 'Verzendregels gewijzigd bij opslaan', '-', []);
+        return false;
+    }
+
     private function validate(array $proof, ?array $posted): bool {
         $packs = Policy::snapshot($this->s);
         $valid = !empty($packs);
+        $this->expectedLines = [];
+        $packages = WC()->shipping()->get_packages();
         $confirmed = [];
         if (!$valid) History::record($this->s, 'Geen verzendpakket', '-', []);
         foreach ($packs as $pack) {
             $i = $pack['index'];
             $id = $pack['selected'];
             $rate = $pack['rates'][$id] ?? [];
+            if (isset($packages[$i]['rates'][$id])) {
+                $method = $packages[$i]['rates'][$id];
+                $this->expectedLines[] = [$method->get_method_id(), (int) $method->get_instance_id(), $rate['cost']];
+            }
             $error = Policy::assess($this->s, $pack, $posted === null ? $id : ($posted[$i] ?? null), $proof[$i] ?? null);
             if ($error) {
                 $valid = false;

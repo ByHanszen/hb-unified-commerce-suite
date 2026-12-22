@@ -28,7 +28,10 @@
             state.delete(pack.index);
             return null;
         }
-        if (last?.rate.token === rate.token && !clicked) return last;
+        if (last?.rate.token === rate.token && !clicked) {
+            last.rate = rate;
+            return last;
+        }
         const mapped = cfg.pairs_enabled && last?.explicit && !last.rate.pickup && !rate.pickup &&
             cfg.pairs[last.rate.id] === id && Number(last.rate.cost) > 0 && Number(rate.cost) === 0 &&
             last.zone === pack.zone;
@@ -143,7 +146,7 @@
             const packs = parse(target?.dataset.hbRates);
             if (!target || !packs.length) {
                 field.value = '';
-                if (pending || form.querySelector(controls)) watch();
+                if (pending || form.querySelector(controls) || form.querySelector('.woocommerce-shipping-totals')) watch();
                 return;
             }
             const inputs = Array.from(form.querySelectorAll(controls)).filter(el =>
@@ -171,8 +174,8 @@
             sync(event.target.name.slice(16, -1));
         }, true);
         $(document.body).on('update_checkout.hbGuard', () => {
+            // Include the last signed choice in Woo's own update request for the order history.
             pending = true;
-            field.value = '';
             watch();
         }).on('updated_checkout.hbGuard', () => {
             pending = false;
