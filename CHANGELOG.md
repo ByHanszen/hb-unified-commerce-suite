@@ -2,6 +2,16 @@
 
 Alle noemenswaardige wijzigingen aan deze plugin worden in dit bestand bijgehouden.
 
+## [0.6.0] - 2026-12-22
+
+### Added
+- Optionele Checkout & verzendcontrole voor de klassieke checkout en Checkout Blocks. Na activering start de module in de monitormodus. Instellingen gelden per webshop.
+- Afhaalakkoord per pakket, controle van klantkeuze en verzendkosten vóór betaling, expliciete koppelingen voor gratis verzending en herstel bij laadproblemen.
+- Orderhistorie via WooCommerce, tijdelijke diagnose, cacheheaders en gerichte LiteSpeed-uitzonderingen.
+
+### Fixed
+- De klassieke QLS-locatiekiezer herkent ook een gratis servicepunttarief zonder instance-suffix.
+
 ## [0.5.13] - 2026-12-21
 
 ### Fixed

@@ -5,6 +5,13 @@ if (!defined('WP_UNINSTALL_PLUGIN')) {
 }
 
 delete_option('hb_ucs_checkout_settings');
+delete_transient('hb_ucs_shipping_events');
+if (!empty(get_option('hb_ucs_shipping_guard', [])['delete'])) {
+    delete_option('hb_ucs_shipping_guard');
+    $main = get_option('hb_ucs_settings', []);
+    unset($main['modules']['checkout_guard']);
+    update_option('hb_ucs_settings', $main);
+}
 
 // Only remove data if user opted in (via QLS settings)
 $opts = get_option('hb_ucs_qls');

@@ -39,3 +39,7 @@ Zie `docs/BUNDLES.md` voor opslag, beheer, abonnementen, beperkingen en de veili
 ## Belangrijk
 - Updates overschrijven bestanden, maar verwijderen geen data uit de database.
 - Verwijderen (uninstall) doet alleen cleanup als per module `delete_data_on_uninstall` aan staat.
+
+## Checkout & verzendcontrole
+
+Vanaf 0.6.0 beschikbaar via HB UCS → Modules. Standaard uit, daarna eerst monitoren. Lees [inrichting en controles](docs/CHECKOUT.md) vóór activering.

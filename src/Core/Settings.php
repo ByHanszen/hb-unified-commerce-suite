@@ -161,6 +161,7 @@ class Settings {
                 'returns'       => 0,
                 'product_pages' => 0,
                 'product_search' => 0,
+                'checkout_guard' => 0,
             ],
         ];
     }
@@ -526,6 +527,12 @@ class Settings {
         add_settings_section('hb_ucs_modules', __('Modules', 'hb-ucs'), function () {
             echo '<p>' . esc_html__('Schakel hieronder modules aan/uit.', 'hb-ucs') . '</p>';
         }, 'hb-ucs');
+
+        add_settings_field('checkout_guard', __('Checkout & verzendcontrole', 'hb-ucs'), function () {
+            $enabled = !empty(get_option(self::OPT, [])['modules']['checkout_guard']);
+            echo '<label><input type="checkbox" name="hb_ucs_settings[modules][checkout_guard]" value="1" ' . checked($enabled, true, false) . '> Activeren</label>';
+            echo '<p class="description"><a href="' . esc_url(admin_url('admin.php?page=hb-ucs-shipping')) . '">Verzendcontrole instellen</a> · Start in de monitormodus.</p>';
+        }, 'hb-ucs', 'hb_ucs_modules');
 
         add_settings_field('invoice_email', __('Invoice e‑mail', 'hb-ucs'), function () {
             $opt = get_option(self::OPT, $this->defaults_main());

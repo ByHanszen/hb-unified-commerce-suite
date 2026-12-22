@@ -102,6 +102,10 @@ async function run(browser, late) {
     await button.click();
     assert.equal(await iframe.count(), 0);
     assert.match(await page.locator('.hb-qls-status').textContent(), /niet beschikbaar/);
+    await refresh(rates(id, false).replaceAll('qlssp:' + id, 'qlssp'));
+    await page.click('#pickup');
+    assert.equal(await iframe.count(), 1, 'free service point without instance suffix');
+    await page.locator('.hb-qls-close').click();
     assert.deepEqual(errors, []);
     await page.close();
     console.log('Passed:', late ? 'mobile, delayed initialization, preselected rate' : 'desktop, rate added via AJAX');
@@ -111,5 +115,6 @@ async function run(browser, late) {
     try {
         await run(browser, false);
         await run(browser, true);
+        await require('../checkout/browser.cjs')(browser);
     } finally { await browser.close(); }
 })().catch(err => { console.error(err); process.exitCode = 1; });
