@@ -14,7 +14,7 @@ const shops = [
 function theme(shop) {
     return `
         * { box-sizing: border-box }
-        body { margin: 0; font: ${shop.font}px/1.35 Roboto, sans-serif }
+        body { margin: 0; font: ${shop.font}px/${shop.font === 16 ? 1.5 : 1.35} Roboto, sans-serif }
         ul#shipping_method { padding: 0; margin: auto; list-style: none }
         #shipping_method li { display: grid; align-items: start; margin-bottom: 10px;
             grid-template-columns: ${shop.radio}px minmax(0, 1fr); column-gap: ${shop.gap}px }
@@ -80,7 +80,7 @@ module.exports = async function(browser, {css, js, jquery, origin, rates}) {
             page.setDefaultTimeout(5000);
             const errors = [];
             page.on('pageerror', e => errors.push(e.message));
-            const html = `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
+            const html = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
                 <style>${theme(shop)} #shipping_method {width:${available}px}</style>
                 <script>${jquery}</script><script>${js}</script>
                 <form class="checkout woocommerce-checkout">
@@ -89,7 +89,7 @@ module.exports = async function(browser, {css, js, jquery, origin, rates}) {
                 <div id="order_review">${fragment}</div></form>`;
             await page.route('**/*', route => {
                 const url = new URL(route.request().url());
-                if (url.origin === 'https://shop.test') return route.fulfill({ contentType: 'text/html', body: html });
+                if (url.origin === 'https://shop.test') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: html });
                 if (url.origin === origin) return route.fulfill({ contentType: 'text/html', body: '<p>QLS mock</p>' });
                 return route.abort();
             });
@@ -107,6 +107,9 @@ module.exports = async function(browser, {css, js, jquery, origin, rates}) {
                 assert.equal(await status.textContent(), name);
             };
             const msg = shop.name + ' ' + width + 'px';
+            const label = page.locator('label[for=pickup]');
+            const rateText = 'Afhalen op PostNL servicepunt: € 5,95';
+            assert.equal(await label.textContent(), rateText);
             assert.equal(await status.isVisible(), false);
             await choose('Primera Carnisse Veste');
             const before = await measure(page);
@@ -121,6 +124,7 @@ module.exports = async function(browser, {css, js, jquery, origin, rates}) {
                 document.querySelector('#order_review').innerHTML = html;
                 window.jQuery(document.body).trigger('updated_checkout');
             }, fragment);
+            assert.equal(await label.textContent(), rateText);
             const long = await measure(page);
             checkLayout(long, before, msg + ' AJAX');
             assert.ok(long.status.lines >= 2, msg + ' long name must wrap');
